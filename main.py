@@ -10,25 +10,16 @@ from fastapi import Depends, HTTPException, status
 from datetime import datetime, timedelta
 from typing import Annotated
 from pydantic import BaseModel
+from mangum import Mangum
 
-app = FastAPI()
+app = FastAPI(root_path="/default/cloudshare-api")
 
 load_dotenv()
 
-s3 = boto3.client(
-    "s3",
-    aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-    aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-    region_name=os.getenv("AWS_REGION")
-)
+s3 = boto3.client("s3", region_name=os.getenv("AWS_REGION", "us-east-1"))
 BUCKET_NAME= os.getenv("AWS_BUCKET_NAME")
 
-dynamodb = boto3.resource(
-    "dynamodb",
-    aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-    aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-    region_name=os.getenv("AWS_REGION")
-)
+dynamodb = boto3.resource("dynamodb", region_name=os.getenv("AWS_REGION", "us-east-1"))
 table = dynamodb.Table("cloudshare-files")
 
 SECRET_KEY = "1gbtyhstsbydhynrcejyyujbrrygyhtg1234uuh756t564cbuujn"
@@ -51,6 +42,7 @@ def get_current_user(token: Annotated[str, Depends(oauth2_bearer)]):
         return username
     except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+
 
 
 @app.get("/")
@@ -94,3 +86,4 @@ def fetch_records():
     records= table.scan()
     return records["Items"]
 
+handler = Mangum(app, lifespan="off")
